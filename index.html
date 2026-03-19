@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="description" content="Kado ulang tahun interaktif — kontrol partikel 3D pakai gerakan tangan!">
+  <meta name="theme-color" content="#2a001a">
+  <title>Happy Birthday! 🎉</title>
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: radial-gradient(circle at center, #2a001a 0%, #000000 100%);
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      user-select: none;
+      touch-action: none;
+    }
+
+    #start-overlay {
+      position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0,0,0,0.9); z-index: 999;
+      display: flex; justify-content: center; align-items: center;
+      color: #ffb3d9; font-size: 24px; font-weight: bold; flex-direction: column;
+    }
+
+    #start-btn {
+      margin-top: 20px; padding: 15px 40px; font-size: 20px; font-weight: 900;
+      color: white; background-color: #ff66b2; border: 3px solid white;
+      border-radius: 50px; cursor: pointer; box-shadow: 0 0 20px #ff66b2;
+      animation: pulseBtn 1.5s infinite; text-transform: uppercase;
+    }
+
+    @keyframes pulseBtn {
+      0% { transform: scale(1); box-shadow: 0 0 10px #ff66b2; }
+      50% { transform: scale(1.1); box-shadow: 0 0 40px #ffb3d9; }
+      100% { transform: scale(1); box-shadow: 0 0 10px #ff66b2; }
+    }
+
+    #start-btn:hover { background-color: #ffb3d9; color: #000; }
+
+    /* TOMBOL BUKA MENU */
+    #toggle-menu-btn {
+      position: absolute; top: 15px; left: 15px; z-index: 99;
+      background: rgba(20, 0, 10, 0.75); color: #ffb3d9;
+      border: 1px solid rgba(255, 102, 178, 0.4); border-radius: 8px;
+      padding: 10px 15px; cursor: pointer; font-weight: bold;
+      backdrop-filter: blur(10px); box-shadow: 0 0 10px rgba(255, 102, 178, 0.2);
+    }
+    #toggle-menu-btn:hover { background: rgba(255, 102, 178, 0.2); }
+
+    /* PANEL MENU UTAMA */
+    #ui-panel {
+      position: absolute; top: 65px; left: 15px; z-index: 100;
+      background: rgba(20, 0, 10, 0.75); padding: 15px; width: 230px;
+      border-radius: 12px; color: white; backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 102, 178, 0.4); box-shadow: 0 0 20px rgba(255, 102, 178, 0.2);
+      pointer-events: none;
+      transition: transform 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55), opacity 0.3s ease;
+    }
+    
+    #ui-panel input, #ui-panel button { pointer-events: auto; }
+
+    /* TOMBOL X (TUTUP) */
+    #close-menu-btn {
+      position: absolute; top: 10px; right: 10px;
+      background: none; border: none; color: #ff66b2;
+      cursor: pointer; font-size: 16px; font-weight: bold;
+      transition: 0.2s;
+    }
+    #close-menu-btn:hover { color: #fff; transform: scale(1.2); }
+
+    #ui-panel h2 {
+      margin: 0 0 8px 0; font-size: 14px; color: #ffb3d9; text-transform: uppercase;
+      letter-spacing: 2px; border-bottom: 1px solid rgba(255,255,255,0.2); padding-bottom: 5px;
+      padding-right: 20px;
+    }
+
+    #status {
+      font-size: 14px; font-weight: 800; color: #fff;
+      text-shadow: 0 0 10px #ff66b2; margin-bottom: 5px;
+    }
+
+    .sub-status { font-size: 11px; color: #ffb3d9; margin-bottom: 5px; font-style: italic; }
+    .hint { font-size: 11px; color: #ddd; margin-top: 10px; line-height: 1.6; }
+    .hint b { color: #ff66b2; }
+
+    #mic-btn {
+      width: 100%; padding: 10px; margin-top: 10px; background: #ff66b2; color: #fff;
+      border: none; border-radius: 6px; font-weight: bold; cursor: pointer; transition: 0.3s;
+    }
+    #mic-btn:hover { background: #ff3399; }
+    #mic-btn.listening { background: #ff0000; animation: pulseMic 1s infinite; }
+    
+    @keyframes pulseMic { 0% { opacity: 1; } 50% { opacity: 0.6; } 100% { opacity: 1; } }
+
+    input[type=color] { width: 100%; height: 25px; border: none; border-radius: 4px; cursor: pointer; background: none; margin-top: 10px; }
+
+    #video-container {
+      position: absolute; bottom: 20px; right: 20px; width: 160px; height: 120px;
+      border: 2px solid #ff66b2; border-radius: 12px; overflow: hidden;
+      transform: scaleX(-1); box-shadow: 0 0 20px rgba(255, 102, 178, 0.3); background: #000;
+    }
+    video { width: 100%; height: 100%; object-fit: cover; }
+    
+    #mic-status {
+      position: absolute; bottom: 20px; left: 20px; color: #ffb3d9; font-size: 12px;
+      background: rgba(20, 0, 10, 0.75); padding: 8px 12px; border-radius: 8px; border: 1px solid #ff66b2;
+      transition: opacity 0.3s ease;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div id="start-overlay">
+    <div>🎁 KADO ELECTRONIK 🎁</div>
+    <button id="start-btn">KLIK MULAI DI SINI</button>
+    <div style="font-size: 13px; margin-top:20px; color:#ccc; text-align: center;">
+      (Penting: Izinkan Kamera & Mic!)
+    </div>
+  </div>
+
+  <button id="toggle-menu-btn">⚙️ BUKA MENU</button>
+
+  <div id="ui-panel">
+    <button id="close-menu-btn" title="Tutup Menu">❌</button>
+    <h2>Happy birthday bro</h2>
+    <div id="status">WAITING...</div>
+    <div class="sub-status" id="control-status">Mode: Tangan & Suara</div>
+    
+    <button id="mic-btn">🎙️ Tekan & Bicara</button>
+
+    <div class="hint">
+      🖐 <b>HANCUR / ACAK (Buka Lock)</b><br>
+      ☝️ <b>SATURNUS (1 Jari)</b><br>
+      ✌️ <b>HBD ANGIE</b> ✨🎵<br>
+      👍 <b>SALIB (Jempol)</b><br>
+      <hr style="border: 0; border-top: 1px solid #555;">
+      <i><b>Perintah Suara:</b><br>
+        🎨 <b>Warna:</b> "Pink","Biru","Hijau","Kuning","Ungu","Merah","Putih","Oranye","Emas"<br>
+        📐 <b>Bentuk:</b> "Saturnus","Salib","Angie","Hancur"<br>
+        🔀 <b>Gerak:</b> "Kiri","Kanan","Naik","Turun"<br>
+        🔍 <b>Zoom:</b> "Perbesar","Perkecil"<br>
+        🔄 <b>Reset:</b> "Reset" / "Tengah"</i>
+    </div>
+
+    <input type="color" id="colorPicker" value="#ff66b2">
+  </div>
+
+  <div id="mic-status">🗣️ Status Suara: Menunggu...</div>
+  <div id="video-container"><video id="input_video"></video></div>
+
+  <audio id="hbdAudio" loop crossorigin="anonymous">
+    <source src="https://www.myinstants.com/media/sounds/happy-birthday-to-you.mp3" type="audio/mpeg">
+    <source src="https://upload.wikimedia.org/wikipedia/commons/3/33/Happy_Birthday_To_You_-_piano_-_chords_-_Sheet_Music_Boss.ogg" type="audio/ogg">
+  </audio>
+
+  <script src="https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+
+  <script>
+    const uiPanel = document.getElementById('ui-panel');
+    const micStatus = document.getElementById('mic-status');
+    const closeBtn = document.getElementById('close-menu-btn');
+    const toggleBtn = document.getElementById('toggle-menu-btn');
+
+    function closeMenu() {
+        uiPanel.style.transform = 'translateX(-130%) translateY(-20px) scale(0.8)';
+        uiPanel.style.opacity = '0';
+        uiPanel.style.pointerEvents = 'none';
+        micStatus.style.opacity = '0';
+    }
+    function openMenu() {
+        uiPanel.style.transform = 'translateX(0) translateY(0) scale(1)';
+        uiPanel.style.opacity = '1';
+        uiPanel.style.pointerEvents = 'auto';
+        micStatus.style.opacity = '1';
+    }
+    closeBtn.addEventListener('click', closeMenu);
+    toggleBtn.addEventListener('click', openMenu);
+    // Panel mulai visible
+    openMenu();
+
+    const hbdAudio = document.getElementById('hbdAudio');
+    document.getElementById('start-btn').addEventListener('click', function() {
+      document.getElementById('start-overlay').style.display = 'none';
+      initVoiceRecognition(); 
+      hbdAudio.volume = 0;
+      hbdAudio.play().then(() => {
+          hbdAudio.pause(); hbdAudio.volume = 1;
+      }).catch(e => console.log("Audio prep:", e));
+    });
+
+    const count = 20000; 
+    let scene, camera, renderer, material, particles;
+    let currentGesture = "neutral";
+    let voiceForceShape = null; 
+    let isLocked = false; 
+    
+    let handPos = new THREE.Vector3(0, 0, 0);
+    const _zeroVec  = new THREE.Vector3(0, 0, 0);
+    const _tmpDest  = new THREE.Vector3(0, 0, 0); // reusable untuk animate loop
+    let followPos = new THREE.Vector3(0, 0, 0);
+    let voiceOffset = new THREE.Vector3(0, 0, 0);
+    
+    let currentScale = 1.0;
+    let targetScale = 1.0;
+    let initialPinchDistance = null;
+    let initialScale = 1.0;
+    
+    let targetRotationX = 0;
+    let targetRotationY = 0;
+    let isDragging = false;
+    let previousMousePosition = { x: 0, y: 0 };
+
+    // ── RESPONSIVE SCALE SYSTEM (MATHEMATICALLY CORRECT) ──
+    // Camera tetap di z=22. Shapes di-scale berdasar visible frustum size.
+    // visibleHeight = 2 * 22 * tan(30°) = 25.4 units
+    // visibleWidth  = visibleHeight * aspect
+    // minVisible    = min(visibleWidth, visibleHeight)
+    // sc = (targetFill * minVisible) / (2 * baseRingR)
+    //    = 0.65 * minVisible / 10.8
+    // → HP portrait 360x780: minVis=11.7 → sc=0.70
+    // → Desktop 1920x1080:   minVis=25.4 → sc=1.53
+    function getShapeScale() {
+      const aspect = window.innerWidth / window.innerHeight;
+      // visH = 2 * camZ * tan(FOV/2) = 2 * 22 * tan(30°)
+      const visH   = 2 * 22 * Math.tan(Math.PI / 6);
+      const visW   = visH * aspect;
+      const minVis = Math.min(visW, visH);
+      // Target: bentuk isi 82% minVis, margin 9% tiap sisi → gak kepotong
+      // Saturn outer ring base radius = 5.4, diameter = 10.8
+      // sc = 0.82 * minVis / 10.8
+      const sc = (0.82 * minVis) / 10.8;
+      return Math.max(0.55, Math.min(2.5, sc));
+    }
+    function getResponsiveCameraZ() { return 22; }
+
+    const vertexShader = `
+    uniform float uTime, uSaturn, uCross, uText, uScale, uShapeScale;
+    uniform vec3 uTargetPos;
+    uniform vec2 uRotation;
+
+    attribute vec3 aSaturn, aCross, aText;
+    attribute float aSize, aRand;
+
+    mat3 rotateY(float a) {
+        float s=sin(a), c=cos(a);
+        return mat3(c,0,s, 0,1,0, -s,0,c);
+    }
+    mat3 rotateX(float a) {
+        float s=sin(a), c=cos(a);
+        return mat3(1,0,0, 0,c,-s, 0,s,c);
+    }
+
+    void main() {
+        float blend = clamp(uSaturn + uCross + uText, 0.0, 1.0);
+
+        // ── EFEK DRIFT: partikel melayang pelan saat neutral ──
+        // Tiap partikel punya phase unik (aRand), gerak lambat & organik
+        // Fade out smooth saat bentuk mulai terbentuk (blend naik)
+        float driftFade = 1.0 - smoothstep(0.0, 0.4, blend);
+        float t1 = uTime * 0.28 + aRand * 6.2832;
+        float t2 = uTime * 0.19 + aRand * 4.7124;
+        float t3 = uTime * 0.23 + aRand * 3.1416;
+        float amp = 0.55; // amplitudo drift — cukup keliatan di sphere besar
+        vec3 drift = vec3(
+            sin(t1) * amp,
+            cos(t2) * amp * 0.8,
+            sin(t3) * amp * 0.6
+        ) * driftFade;
+
+        // Posisi acak + drift, menyusut saat bentuk aktif
+        vec3 randPos = position * (1.0 - blend * 0.92) + drift;
+
+        // Scale bentuk dengan uShapeScale
+        vec3 shaped = vec3(0.0);
+        shaped = mix(shaped, aSaturn * uShapeScale, uSaturn);
+        shaped = mix(shaped, aCross  * uShapeScale, uCross);
+        shaped = mix(shaped, aText   * uShapeScale, uText);
+
+        vec3 target = mix(randPos, shaped, blend);
+        target = mix(target, shaped * uScale, blend);
+
+        target = rotateY(uRotation.y) * rotateX(uRotation.x) * target;
+        target += uTargetPos;
+
+        vec4 mvPosition = modelViewMatrix * vec4(target, 1.0);
+        gl_PointSize = aSize * (300.0 / (-mvPosition.z * 10.0));
+        gl_Position = projectionMatrix * mvPosition;
+    }
+    `;
+
+    const fragmentShader = `
+    uniform vec3 uColor;
+    void main() {
+        float d = distance(gl_PointCoord, vec2(0.5));
+        if (d > 0.5) discard;
+        vec3 finalColor = mix(vec3(1.0), uColor, d * 2.0);
+        float alpha = 1.0 - (d * 2.0); 
+        gl_FragColor = vec4(finalColor, alpha);
+    }
+    `;
+
+    function getSaturnPoints(count) {
+      // NORMALIZED — uShapeScale di shader yg resize ke layar
+      // Outer ring 5.4 → dengan uShapeScale mengisi 82% layar
+      const arr = new Float32Array(count * 3);
+      for (let i = 0; i < count; i++) {
+          const theta = Math.random() * Math.PI * 2;
+          const phi   = Math.acos(2 * Math.random() - 1);
+          if (i > count * 0.65) {
+            const t        = Math.random();
+            const ringR    = 3.6 + t * 1.8;          // inner 3.6 → outer 5.4
+            const edgeFade = 1.0 - Math.abs(t-0.5)*2;
+            const thick    = 0.55 + edgeFade * 0.25; // center tebal, tipis di edge
+            arr[i*3]   = ringR * Math.cos(theta);
+            arr[i*3+1] = (Math.random()-0.5) * thick;
+            arr[i*3+2] = ringR * Math.sin(theta);
+          } else {
+            const r = 2.4;
+            arr[i*3]   = r * Math.sin(phi) * Math.cos(theta);
+            arr[i*3+1] = r * Math.sin(phi) * Math.sin(theta);
+            arr[i*3+2] = r * Math.cos(phi);
+          }
+      }
+      return arr;
+    }
+
+    function getCrossPoints(count) {
+      // NORMALIZED — uShapeScale di shader yg resize
+      // vertikal halfH=4.5, horizontal halfW=2.0, palang di y=+2.2 (1/3 atas)
+      const arr = new Float32Array(count * 3);
+      for (let i = 0; i < count; i++) {
+          let x = 0, y = 0;
+          const z = (Math.random()-0.5) * 0.5;
+          if (Math.random() < 0.63) {
+            x = (Math.random()-0.5) * 0.85;
+            y = (Math.random()-0.5) * 9.0;  // total vertikal = 9 unit
+          } else {
+            x = (Math.random()-0.5) * 4.2;  // horizontal pendek
+            y = 2.2 + (Math.random()-0.5) * 0.85; // palang 1/3 atas
+          }
+          arr[i*3] = x; arr[i*3+1] = y; arr[i*3+2] = z;
+      }
+      return arr;
+    }
+
+    function getTextPoints(count) {
+      // Unit NORMALIZED — canvas 512x256, map ke -1..1 range
+      // uShapeScale di shader yang scale ke ukuran layar
+      const canvas = document.createElement('canvas');
+      const ctx    = canvas.getContext('2d');
+      canvas.width = 512; canvas.height = 256;
+      ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 512, 256);
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 50px Arial';
+      ctx.textAlign = 'center';
+      ctx.fillText("HAPPY",    256,  70);
+      ctx.fillText("BIRTHDAY", 256, 140);
+      ctx.fillText("ANGIE ✨", 256, 210);
+      const imgData = ctx.getImageData(0, 0, 512, 256).data;
+      const pts = [];
+      // bm=0.024 → text width ≈ 256*0.024 = 6.1 unit; uShapeScale scale ke layar
+      const bm = 0.024;
+      for (let cy = 0; cy < 256; cy += 2) for (let cx = 0; cx < 512; cx += 2) {
+          if (imgData[(cy * 512 + cx) * 4] > 100)
+            pts.push({ x: (cx - 256) * bm, y: (128 - cy) * bm });
+      }
+      const arr = new Float32Array(count * 3);
+      for (let i = 0; i < count; i++) {
+          const p = pts[i % pts.length];
+          arr[i*3] = p.x; arr[i*3+1] = p.y; arr[i*3+2] = (Math.random() - 0.5) * 0.08;
+      }
+      return arr;
+    }
+
+    function init() {
+      scene = new THREE.Scene();
+      camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+      camera.position.z = getResponsiveCameraZ(); 
+      
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+      document.body.appendChild(renderer.domElement);
+
+      const geo = new THREE.BufferGeometry();
+      
+      const posRandom = new Float32Array(count * 3);
+      const sizes = new Float32Array(count);
+      for(let i=0; i<count; i++){
+          sizes[i] = Math.random() * 3.0 + 1.0;
+          // Sphere distribution: partikel tersebar merata seperti bola
+          // bukan kotak/cube — pakai spherical random
+          // r random tapi lebih banyak di permukaan (cbrt supaya density merata)
+          const r     = 14.0 * Math.cbrt(Math.random()); // 0..14 units, merata di volume
+          const theta = Math.random() * Math.PI * 2;
+          const phi   = Math.acos(2 * Math.random() - 1);
+          posRandom[i*3]   = r * Math.sin(phi) * Math.cos(theta);
+          posRandom[i*3+1] = r * Math.sin(phi) * Math.sin(theta);
+          posRandom[i*3+2] = r * Math.cos(phi);
+      }
+
+      // aRand: phase random per partikel untuk efek drift organik
+      const rands = new Float32Array(count);
+      for (let i = 0; i < count; i++) rands[i] = Math.random();
+
+      geo.setAttribute('position', new THREE.BufferAttribute(posRandom, 3));
+      geo.setAttribute('aSaturn',  new THREE.BufferAttribute(getSaturnPoints(count), 3));
+      geo.setAttribute('aCross',   new THREE.BufferAttribute(getCrossPoints(count), 3));
+      geo.setAttribute('aText',    new THREE.BufferAttribute(getTextPoints(count), 3));
+      geo.setAttribute('aSize',    new THREE.BufferAttribute(sizes, 1));
+      geo.setAttribute('aRand',    new THREE.BufferAttribute(rands, 1));
+
+      material = new THREE.ShaderMaterial({
+        uniforms: {
+          uTime:       { value: 0 },
+          uColor:      { value: new THREE.Color('#ff66b2') },
+          uSaturn:     { value: 0 },
+          uCross:      { value: 0 },
+          uText:       { value: 0 },
+          uScale:      { value: 1.0 },
+          uShapeScale: { value: getShapeScale() }, // scale bentuk ke ukuran layar
+          uTargetPos:  { value: new THREE.Vector3(0, 0, 0) },
+          uRotation:   { value: new THREE.Vector2(0, 0) }
+        },
+        vertexShader, fragmentShader, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false
+      });
+
+      particles = new THREE.Points(geo, material);
+      scene.add(particles);
+
+      const onMove = (clientX, clientY) => {
+          if (isDragging) {
+              targetRotationY += (clientX - previousMousePosition.x) * 0.005;
+              targetRotationX += (clientY - previousMousePosition.y) * 0.005;
+              previousMousePosition = { x: clientX, y: clientY };
+          }
+      };
+      
+      document.addEventListener('mousedown', (e) => { 
+          if(e.target.tagName !== "INPUT" && e.target.tagName !== "BUTTON" && e.target.id !== "ui-panel") {
+             isDragging = true; previousMousePosition = { x: e.clientX, y: e.clientY }; 
+          }
+      });
+      document.addEventListener('mousemove', (e) => onMove(e.clientX, e.clientY));
+      document.addEventListener('mouseup', () => isDragging = false);
+      
+      document.addEventListener('wheel', (e) => {
+          targetScale += e.deltaY * -0.001;
+          targetScale = Math.max(0.3, Math.min(3.0, targetScale)); 
+      }, { passive: false });
+      
+      document.addEventListener('touchstart', (e) => { 
+          if(e.touches.length === 1) { 
+              isDragging = true; previousMousePosition = { x: e.touches[0].clientX, y: e.touches[0].clientY }; 
+          } else if(e.touches.length === 2) { 
+              isDragging = false; 
+              initialPinchDistance = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+              initialScale = targetScale;
+          }
+      }, { passive: false });
+
+      document.addEventListener('touchmove', (e) => { 
+          if(e.touches.length === 1 && isDragging) {
+              onMove(e.touches[0].clientX, e.touches[0].clientY);
+          } else if(e.touches.length === 2 && initialPinchDistance) {
+              const currentDistance = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+              targetScale = initialScale * (currentDistance / initialPinchDistance);
+              targetScale = Math.max(0.3, Math.min(3.0, targetScale)); 
+          }
+      }, { passive: false });
+
+      document.addEventListener('touchend', (e) => { 
+          if(e.touches.length < 2) initialPinchDistance = null;
+          if(e.touches.length === 0) isDragging = false;
+      });
+    }
+
+    function initVoiceRecognition() {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const micBtn = document.getElementById('mic-btn');
+      
+      if (!SpeechRecognition) {
+          micBtn.innerText = "❌ Mic Tidak Support";
+          return;
+      }
+
+      const recognition = new SpeechRecognition();
+      recognition.lang = 'id-ID'; 
+      recognition.interimResults = false;
+
+      recognition.onstart = () => { 
+          micBtn.innerText = "🔴 Bicara Sekarang..."; 
+          micBtn.classList.add('listening');
+      };
+
+      recognition.onerror = (e) => { 
+          document.getElementById('mic-status').innerText = "❌ Mic Error: Cek Izin"; 
+          micBtn.innerText = "🎙️ Tekan & Bicara"; 
+          micBtn.classList.remove('listening');
+      };
+
+      recognition.onend = () => { 
+          micBtn.innerText = "🎙️ Tekan & Bicara"; 
+          micBtn.classList.remove('listening');
+      };
+
+      recognition.onresult = (event) => {
+          const transcript = event.results[0][0].transcript.toLowerCase();
+          document.getElementById('mic-status').innerText = "🗣️ Diterima: " + transcript;
+          
+          // ── WARNA ──
+          const setCol = (hex) => {
+            material.uniforms.uColor.value.set(hex);
+            document.getElementById('colorPicker').value = hex;
+            document.getElementById('mic-status').innerText = '🎨 Warna: ' + hex;
+          };
+          if (transcript.includes('merah'))                             setCol('#ff2222');
+          if (transcript.includes('pink') || transcript.includes('merah muda')) setCol('#ff66b2');
+          if (transcript.includes('putih'))                             setCol('#ffffff');
+          if (transcript.includes('biru'))                              setCol('#4488ff');
+          if (transcript.includes('hijau'))                             setCol('#44ff88');
+          if (transcript.includes('kuning'))                            setCol('#ffee44');
+          if (transcript.includes('ungu') || transcript.includes('violet')) setCol('#cc44ff');
+          if (transcript.includes('oranye') || transcript.includes('orange')) setCol('#ff8844');
+          if (transcript.includes('cyan') || transcript.includes('sian'))   setCol('#44ffee');
+          if (transcript.includes('emas') || transcript.includes('gold'))   setCol('#ffd700');
+
+          // ── BENTUK ──
+          if (transcript.includes('saturnus') || transcript.includes('planet') || transcript.includes('cincin')) { voiceForceShape = "saturn"; isLocked = false; }
+          if (transcript.includes('salib') || transcript.includes('palang'))  { voiceForceShape = "cross";  isLocked = false; }
+          if (transcript.includes('ulang tahun') || transcript.includes('angie') || transcript.includes('teks') || transcript.includes('tulisan')) { voiceForceShape = "text"; isLocked = false; }
+          if (transcript.includes('hancur') || transcript.includes('acak') || transcript.includes('bubar')) { voiceForceShape = null; isLocked = false; currentGesture = "neutral"; }
+
+          // ── GERAK (clamp supaya gak keluar layar) ──
+          const step = 2.5, maxOff = 8;
+          if (transcript.includes('naik'))  voiceOffset.y = Math.min(maxOff,  voiceOffset.y + step);
+          if (transcript.includes('turun')) voiceOffset.y = Math.max(-maxOff, voiceOffset.y - step);
+          if (transcript.includes('kanan')) voiceOffset.x = Math.min(maxOff,  voiceOffset.x + step);
+          if (transcript.includes('kiri'))  voiceOffset.x = Math.max(-maxOff, voiceOffset.x - step);
+
+          // ── ZOOM ──
+          if (transcript.includes('perbesar') || transcript.includes('besar') || transcript.includes('zoom in'))  targetScale = Math.min(2.5, targetScale + 0.4);
+          if (transcript.includes('perkecil') || transcript.includes('kecil') || transcript.includes('zoom out')) targetScale = Math.max(0.4, targetScale - 0.4);
+
+          // ── RESET ──
+          if (transcript.includes('reset') || transcript.includes('tengah') || transcript.includes('kembali')) {
+            voiceOffset.set(0, 0, 0); targetScale = 1.0;
+            voiceForceShape = null; isLocked = false;
+            currentGesture = "neutral"; handPos.set(0, 0, 0);
+          }
+      };
+
+      micBtn.addEventListener('click', () => {
+          try {
+            recognition.start();
+          } catch(e) {
+            try { recognition.stop(); } catch(e2) {}
+            setTimeout(() => { try { recognition.start(); } catch(e3) {} }, 250);
+          }
+      });
+    }
+
+    const hands = new Hands({ locateFile: (f) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}` });
+    hands.setOptions({ maxNumHands: 1, modelComplexity: 1, minDetectionConfidence: 0.8, minTrackingConfidence: 0.8 });
+
+    hands.onResults((res) => {
+      let isHandDetected = false;
+
+      if (res.multiHandLandmarks && res.multiHandLandmarks.length > 0) {
+        isHandDetected = true;
+        const lm = res.multiHandLandmarks[0];
+        const dist = (p1, p2) => Math.hypot(p1.x - p2.x, p1.y - p2.y);
+        const wrist = lm[0]; 
+
+        const isIndexOpen = dist(lm[8], wrist) > dist(lm[6], wrist);
+        const isMiddleOpen = dist(lm[12], wrist) > dist(lm[10], wrist);
+        const isRingOpen = dist(lm[16], wrist) > dist(lm[14], wrist);
+        const isPinkyOpen = dist(lm[20], wrist) > dist(lm[18], wrist);
+
+        // ── Finger state: tip lebih jauh dari wrist vs pip? ──
+        const isOpen   = isIndexOpen && isMiddleOpen && isRingOpen && isPinkyOpen; // 🖐
+        const isPeace  = isIndexOpen && isMiddleOpen && !isRingOpen && !isPinkyOpen; // ✌️
+
+        // ☝️ Satu telunjuk naik: hanya telunjuk buka, sisanya kepal
+        const isOneUp  = isIndexOpen && !isMiddleOpen && !isRingOpen && !isPinkyOpen;
+
+        // 👍 Thumb up: semua jari 4 kepal + jempol terangkat
+        const allFingersIn = !isIndexOpen && !isMiddleOpen && !isRingOpen && !isPinkyOpen;
+        const thumbTip = lm[4], thumbIP = lm[3], thumbMCP = lm[2];
+        // Jempol naik = tip lebih tinggi (y lebih kecil) dari IP & MCP dengan margin cukup
+        const isThumbRaised = thumbTip.y < thumbIP.y - 0.03 && thumbTip.y < thumbMCP.y - 0.03;
+        const isThumbUp = allFingersIn && isThumbRaised;
+
+        let detected = "neutral";
+        if      (isOpen)    detected = "neutral";  // 🖐 → Hancur
+        else if (isOneUp)   detected = "saturn";   // ☝️ → Saturnus
+        else if (isPeace)   detected = "text";     // ✌️ → HBD Angie
+        else if (isThumbUp) detected = "cross";    // 👍 → Salib
+        
+        if (isLocked) {
+            if (detected === "neutral") {
+                isLocked = false; currentGesture = "neutral"; voiceForceShape = null; targetScale = 1.0;
+            }
+        } else {
+            currentGesture = voiceForceShape ? voiceForceShape : detected;
+        }
+
+        let displayStatus = currentGesture.toUpperCase();
+        if(displayStatus === "NEUTRAL") displayStatus = "HANCUR / ACAK";
+        if(displayStatus === "TEXT") displayStatus = "HBD ANGIE ✨🎵";
+        if(displayStatus === "CROSS") displayStatus = "SALIB";
+        if(displayStatus === "SATURN")   displayStatus = "☝️ SATURNUS";
+        if(isLocked) displayStatus += " [🔒 LOCKED]";
+        document.getElementById('status').innerText = displayStatus;
+
+        const x = (0.5 - lm[9].x) * 15;
+        const y = (0.5 - lm[9].y) * 10;
+        handPos.set(x, y, 0);
+      }
+      
+      if (!isHandDetected && !isLocked) {
+          handPos.lerp(_zeroVec, 0.1); 
+      }
+    });
+
+    try {
+      new Camera(document.getElementById('input_video'), {
+        onFrame: async () => {
+          await hands.send({ image: document.getElementById('input_video') });
+        },
+        width: 640, height: 480
+      }).start();
+    } catch(e) {
+      document.getElementById('status').innerText = '⚠️ Kamera Error';
+      console.warn('Camera init failed:', e);
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      material.uniforms.uTime.value = performance.now() * 0.001;
+
+      // Saat bentuk aktif → di tengah (0,0) + voiceOffset saja
+      // Saat neutral → ikut tangan supaya partikel bergerak
+      const anyShape = material.uniforms.uSaturn.value > 0.05 ||
+                       material.uniforms.uCross.value  > 0.05 ||
+                       material.uniforms.uText.value   > 0.05;
+      // Reuse _tmpDest supaya gak alloc tiap frame
+      _tmpDest.copy(anyShape ? voiceOffset : handPos.clone().add(voiceOffset));
+      followPos.lerp(_tmpDest, 0.08);
+      material.uniforms.uTargetPos.value.copy(followPos);
+      
+      material.uniforms.uRotation.value.set(targetRotationX, targetRotationY);
+
+      currentScale += (targetScale - currentScale) * 0.1;
+      material.uniforms.uScale.value = currentScale;
+
+      const s = 0.05; 
+      material.uniforms.uSaturn.value = THREE.MathUtils.lerp(material.uniforms.uSaturn.value, currentGesture === "saturn" ? 1 : 0, s);
+      material.uniforms.uCross.value = THREE.MathUtils.lerp(material.uniforms.uCross.value, currentGesture === "cross" ? 1 : 0, s);
+      material.uniforms.uText.value = THREE.MathUtils.lerp(material.uniforms.uText.value, currentGesture === "text" ? 1 : 0, s);
+
+      if (!isLocked && currentGesture !== "neutral") {
+          if (currentGesture === "saturn" && material.uniforms.uSaturn.value > 0.98) isLocked = true;
+          if (currentGesture === "cross" && material.uniforms.uCross.value > 0.98) isLocked = true;
+          if (currentGesture === "text" && material.uniforms.uText.value > 0.98) isLocked = true;
+      }
+
+      if (currentGesture === "text") {
+          if (hbdAudio.paused) hbdAudio.play().catch(() => {});
+          hbdAudio.volume = Math.min(1, hbdAudio.volume + 0.04);
+      } else if (!hbdAudio.paused) {
+          hbdAudio.volume = Math.max(0, hbdAudio.volume - 0.04);
+          if (hbdAudio.volume <= 0.01) { hbdAudio.pause(); hbdAudio.currentTime = 0; }
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    document.getElementById('colorPicker').addEventListener('input', (e) => material.uniforms.uColor.value.set(e.target.value));
+    
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.position.z = getResponsiveCameraZ();
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      // Shapes normalized → cukup update uShapeScale aja, gak perlu rebuild geometry
+      material.uniforms.uShapeScale.value = getShapeScale();
+    });
+
+    init(); animate();
+  </script>
+
+</body>
+</html>
